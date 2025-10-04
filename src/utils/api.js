@@ -18,3 +18,17 @@ export const getArticulos = async () => {
     throw error;
   }
 };
+
+export const getListas = async () => {
+  try {
+    const response = await api.get('/listas');
+    const data = response.data;
+
+    // Ya que la API devuelve directamente un array:
+    return Array.isArray(data) ? data : [];
+  } catch (error) {
+    console.error('Error al obtener listas:', error);
+    return [];
+  }
+};
+
