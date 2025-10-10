@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
-import { getArticulos } from '../utils/api';
+import { getArticulos, getListas } from '../utils/api';
+
 import { DataGrid } from '@mui/x-data-grid';
 import {
   Box,
@@ -16,6 +17,7 @@ import {
   IconButton
 } from '@mui/material';
 import { Search, Clear } from '@mui/icons-material';
+import ListaSelect from '../components/ListaSelect';
 
 function Articulos() {
   const [articulos, setArticulos] = useState([]);
@@ -28,7 +30,9 @@ function Articulos() {
   });
   const [searchTerm, setSearchTerm] = useState('');
   const [searchInput, setSearchInput] = useState('');
-  
+
+  const [listaSeleccionada, setListaSeleccionada] = useState(null);
+
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
@@ -37,20 +41,20 @@ function Articulos() {
     setLoading(true);
     setError(null);
     try {
-      console.log('📡 Cargando artículos:', { 
-        page: page + 1, 
-        pageSize, 
-        search 
+      console.log('📡 Cargando artículos:', {
+        page: page + 1,
+        pageSize,
+        search
       });
-      
+
       const data = await getArticulos(page + 1, pageSize, search);
-      
+
       console.log('✅ Datos recibidos:', {
         articulos: data.articulos?.length,
         total: data.total,
         pagina: data.pagina
       });
-      
+
       if (data.articulos && Array.isArray(data.articulos)) {
         setArticulos(data.articulos);
         setTotalRows(data.total);
@@ -66,6 +70,11 @@ function Articulos() {
     }
   }, []);
 
+  // Función para manejar el cambio de lista
+  const handleListaChange = (lista) => {
+    console.log('📋 Lista seleccionada:', lista);
+    setListaSeleccionada(lista);
+  };
   // Cargar artículos cuando cambia paginationModel o searchTerm
   useEffect(() => {
     fetchArticulos(paginationModel.page, paginationModel.pageSize, searchTerm);
@@ -107,10 +116,10 @@ function Articulos() {
       headerAlign: 'center',
       align: 'center',
       renderCell: (params) => (
-        <Chip 
-          label={params.value} 
-          size="small" 
-          color="primary" 
+        <Chip
+          label={params.value}
+          size="small"
+          color="primary"
           variant="outlined"
         />
       ),
@@ -146,9 +155,9 @@ function Articulos() {
       renderCell: (params) => {
         const stock = params.value || 0;
         return (
-          <Chip 
-            label={stock} 
-            size="small" 
+          <Chip
+            label={stock}
+            size="small"
             color={stock > 0 ? 'success' : 'error'}
             variant="filled"
           />
@@ -165,18 +174,18 @@ function Articulos() {
       renderCell: (params) => {
         const value = parseFloat(params.value);
         return (
-          <Typography 
-            variant="body2" 
+          <Typography
+            variant="body2"
             fontWeight="bold"
             color={value > 0 ? 'success.main' : 'text.secondary'}
           >
             {isNaN(value)
               ? '-'
               : new Intl.NumberFormat('es-AR', {
-                  style: 'currency',
-                  currency: 'ARS',
-                  minimumFractionDigits: 2,
-                }).format(value)}
+                style: 'currency',
+                currency: 'ARS',
+                minimumFractionDigits: 2,
+              }).format(value)}
           </Typography>
         );
       },
@@ -192,9 +201,9 @@ function Articulos() {
         const value = parseFloat(params.value);
         const displayValue = isNaN(value) ? 0 : value;
         return (
-          <Chip 
-            label={`${displayValue}%`} 
-            size="small" 
+          <Chip
+            label={`${displayValue}%`}
+            size="small"
             color={displayValue > 0 ? 'info' : 'default'}
             variant="outlined"
           />
@@ -215,15 +224,15 @@ function Articulos() {
 
   return (
     <Box sx={{
-        height: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        bgcolor: 'grey.50',
-      }}
+      height: '100vh',
+      display: 'flex',
+      flexDirection: 'column',
+      bgcolor: 'grey.50',
+    }}
     >
       {/* Header Principal */}
-      <Paper 
-        sx={{ 
+      <Paper
+        sx={{
           p: 3,
           background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
           color: 'white',
@@ -231,30 +240,30 @@ function Articulos() {
           boxShadow: 2
         }}
       >
-        <Box sx={{ 
-          display: 'flex', 
-          justifyContent: 'space-between', 
-          alignItems: 'center', 
-          flexWrap: 'wrap', 
-          gap: 2 
+        <Box sx={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 2
         }}>
           <Box>
             <Typography variant="h4" fontWeight="bold" gutterBottom>
-              📦 Lista de Artículos
+              Drogueria TRAFUL SRL
             </Typography>
             <Typography variant="body1" sx={{ opacity: 0.9 }}>
               Paginación en servidor - {totalRows} artículos totales
             </Typography>
           </Box>
-          
+
           <Box sx={{ textAlign: 'right' }}>
-            <Chip 
-              label={`Página ${paginationModel.page + 1} de ${Math.ceil(totalRows / paginationModel.pageSize)}`} 
-              variant="outlined" 
-              sx={{ 
-                color: 'white', 
-                borderColor: 'white', 
-                fontWeight: 'bold' 
+            <Chip
+              label={`Página ${paginationModel.page + 1} de ${Math.ceil(totalRows / paginationModel.pageSize)}`}
+              variant="outlined"
+              sx={{
+                color: 'white',
+                borderColor: 'white',
+                fontWeight: 'bold'
               }}
             />
           </Box>
@@ -269,7 +278,7 @@ function Articulos() {
               placeholder="Buscar por nombre de producto..."
               value={searchInput}
               onChange={handleSearchChange}
-              sx={{ 
+              sx={{
                 minWidth: 300,
                 flex: 1
               }}
@@ -288,17 +297,24 @@ function Articulos() {
                 ),
               }}
             />
+
+            {/* Nuevo Selector de Listas */}
+           <ListaSelect 
             
+              onListaChange={handleListaChange}
+              listaSeleccionada={listaSeleccionada}
+            
+           />
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
               {loading && <CircularProgress size={20} />}
               <Typography variant="body2" color="text.secondary">
                 Mostrando {articulos.length} de {totalRows} artículos
               </Typography>
               {searchTerm && (
-                <Chip 
-                  label={`Filtro: "${searchTerm}"`} 
-                  size="small" 
-                  color="primary" 
+                <Chip
+                  label={`Filtro: "${searchTerm}"`}
+                  size="small"
+                  color="primary"
                   onDelete={clearSearch}
                 />
               )}
@@ -309,11 +325,11 @@ function Articulos() {
 
       {/* Contenedor del DataGrid */}
       <Box sx={{ flex: 1, minHeight: 0, p: 2, pt: 0 }}>
-        <Paper 
-          elevation={1} 
-          sx={{ 
-            height: '100%', 
-            display: 'flex', 
+        <Paper
+          elevation={1}
+          sx={{
+            height: '100%',
+            display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden'
           }}
@@ -363,9 +379,9 @@ function Articulos() {
       </Box>
 
       {/* Snackbar para errores */}
-      <Snackbar 
-        open={!!error} 
-        autoHideDuration={6000} 
+      <Snackbar
+        open={!!error}
+        autoHideDuration={6000}
         onClose={handleCloseError}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       >
