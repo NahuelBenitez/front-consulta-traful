@@ -1,122 +1,380 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { getArticulos } from '../utils/api';
 import { DataGrid } from '@mui/x-data-grid';
-import { Box, Typography, useTheme, useMediaQuery } from '@mui/material';
+import {
+  Box,
+  Typography,
+  useTheme,
+  useMediaQuery,
+  Alert,
+  Snackbar,
+  CircularProgress,
+  Paper,
+  Chip,
+  TextField,
+  InputAdornment,
+  IconButton
+} from '@mui/material';
+import { Search, Clear } from '@mui/icons-material';
 
 function Articulos() {
-    const [articulos, setArticulos] = useState([]);
-    const [loading, setLoading] = useState(true);
+  const [articulos, setArticulos] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [totalRows, setTotalRows] = useState(0);
+  const [paginationModel, setPaginationModel] = useState({
+    page: 0,
+    pageSize: 10,
+  });
+  const [searchTerm, setSearchTerm] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
-    const theme = useTheme();
-    const isMobile = useMediaQuery(theme.breakpoints.down('sm')); // sm = 600px
+  // Función para cargar artículos
+  const fetchArticulos = useCallback(async (page, pageSize, search) => {
+    setLoading(true);
+    setError(null);
+    try {
+      console.log('📡 Cargando artículos:', { 
+        page: page + 1, 
+        pageSize, 
+        search 
+      });
+      
+      const data = await getArticulos(page + 1, pageSize, search);
+      
+      console.log('✅ Datos recibidos:', {
+        articulos: data.articulos?.length,
+        total: data.total,
+        pagina: data.pagina
+      });
+      
+      if (data.articulos && Array.isArray(data.articulos)) {
+        setArticulos(data.articulos);
+        setTotalRows(data.total);
+        setSearchTerm(search);
+      } else {
+        throw new Error('Formato de datos inválido de la API');
+      }
+    } catch (error) {
+      console.error('❌ Error cargando artículos:', error);
+      setError(error.message || 'Error al cargar los artículos');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-    useEffect(() => {
-        const fetchArticulos = async () => {
-            try {
-                const data = await getArticulos();
-                setArticulos(data);
-            } catch (error) {
-                console.error('Error cargando artículos:', error);
-            } finally {
-                setLoading(false);
-            }
-        };
+  // Cargar artículos cuando cambia paginationModel o searchTerm
+  useEffect(() => {
+    fetchArticulos(paginationModel.page, paginationModel.pageSize, searchTerm);
+  }, [paginationModel.page, paginationModel.pageSize, searchTerm, fetchArticulos]);
 
-        fetchArticulos();
-    }, []);
+  // Efecto para búsqueda con debounce
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (searchInput !== searchTerm) {
+        setSearchTerm(searchInput);
+        setPaginationModel(prev => ({ ...prev, page: 0 })); // Reset a página 0 al buscar
+      }
+    }, 500);
 
-    const columns = [
-        { field: 'id', headerName: 'ID', width: 60 },
-        { field: 'codart', headerName: 'Código', width: 90 },
-        {
-            field: 'npm',
-            headerName: 'Producto',
-            flex: 1,
-            minWidth: 200,
-            renderCell: (params) => (
-                <div
-                    style={{
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        maxWidth: '100%',
-                    }}
-                    title={params.value} // para mostrar tooltip con el texto completo
-                >
-                    {params.value}
-                </div>
-            ),
-        },
-        { field: 'stock', headerName: 'Stock', width: 80 },
-        {
-            field: 'pcosto',
-            headerName: 'Precio Costo',
-            width: 130,
-            renderCell: (params) => {
-                const value = parseFloat(params.value);
-                return isNaN(value)
-                    ? '-'
-                    : new Intl.NumberFormat('es-AR', {
-                        style: 'currency',
-                        currency: 'ARS',
-                        minimumFractionDigits: 2,
-                    }).format(value);
-            }
-        }
+    return () => clearTimeout(timer);
+  }, [searchInput, searchTerm]);
 
-        ,
-        { field: 'pordif', headerName: 'Dif. %', width: 90 },
-    ];
+  const handleSearchChange = (event) => {
+    setSearchInput(event.target.value);
+  };
 
-    const rows = articulos.map((item, index) => ({
-        id: index + 1,
-        ...item,
-    }));
+  const clearSearch = () => {
+    setSearchInput('');
+    setSearchTerm('');
+    setPaginationModel(prev => ({ ...prev, page: 0 }));
+  };
 
-    return (
+  const handlePaginationModelChange = (newModel) => {
+    console.log('🔀 Cambiando paginación:', newModel);
+    setPaginationModel(newModel);
+  };
+
+  // Columnas del DataGrid
+  const columns = [
+    {
+      field: 'codart',
+      headerName: 'CÓDIGO',
+      width: 100,
+      headerAlign: 'center',
+      align: 'center',
+      renderCell: (params) => (
+        <Chip 
+          label={params.value} 
+          size="small" 
+          color="primary" 
+          variant="outlined"
+        />
+      ),
+    },
+    {
+      field: 'npm',
+      headerName: 'PRODUCTO',
+      flex: 1,
+      minWidth: 250,
+      renderCell: (params) => (
         <Box
-            sx={{
-                height: '100vh',
-                width: '100vw',
-                display: 'flex',
-                flexDirection: 'column',
-                overflow: 'hidden',
-            }}
+          sx={{
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            width: '100%',
+          }}
+          title={params.value}
         >
-            <Box sx={{ p: 2, pb: 1 }}>
-                <Typography variant="h6" noWrap>
-                    Lista de Artículos
-                </Typography>
-            </Box>
-
-            <Box
-                sx={{
-                    flex: 1,
-                    minHeight: 0,
-                    px: 2,
-                    pb: 2,
-                }}
-            >
-                <DataGrid
-                    rows={rows}
-                    columns={columns}
-                    loading={loading}
-                    pageSize={isMobile ? 5 : 10}
-                    rowsPerPageOptions={[5, 10, 20]}
-                    disableSelectionOnClick
-                    sx={{
-                        border: '1px solid #ccc',
-                        fontSize: isMobile ? '0.75rem' : '0.875rem',
-                        '& .MuiDataGrid-cell': {
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                        },
-                    }}
-                />
-            </Box>
+          <Typography variant="body2" noWrap>
+            {params.value || 'Sin nombre'}
+          </Typography>
         </Box>
-    );
+      ),
+    },
+    {
+      field: 'stock',
+      headerName: 'STOCK',
+      width: 100,
+      type: 'number',
+      headerAlign: 'center',
+      align: 'center',
+      renderCell: (params) => {
+        const stock = params.value || 0;
+        return (
+          <Chip 
+            label={stock} 
+            size="small" 
+            color={stock > 0 ? 'success' : 'error'}
+            variant="filled"
+          />
+        );
+      },
+    },
+    {
+      field: 'pcosto',
+      headerName: 'PRECIO COSTO',
+      width: 130,
+      type: 'number',
+      headerAlign: 'center',
+      align: 'right',
+      renderCell: (params) => {
+        const value = parseFloat(params.value);
+        return (
+          <Typography 
+            variant="body2" 
+            fontWeight="bold"
+            color={value > 0 ? 'success.main' : 'text.secondary'}
+          >
+            {isNaN(value)
+              ? '-'
+              : new Intl.NumberFormat('es-AR', {
+                  style: 'currency',
+                  currency: 'ARS',
+                  minimumFractionDigits: 2,
+                }).format(value)}
+          </Typography>
+        );
+      },
+    },
+    {
+      field: 'pordif',
+      headerName: 'MARGEN %',
+      width: 110,
+      type: 'number',
+      headerAlign: 'center',
+      align: 'center',
+      renderCell: (params) => {
+        const value = parseFloat(params.value);
+        const displayValue = isNaN(value) ? 0 : value;
+        return (
+          <Chip 
+            label={`${displayValue}%`} 
+            size="small" 
+            color={displayValue > 0 ? 'info' : 'default'}
+            variant="outlined"
+          />
+        );
+      },
+    },
+  ];
+
+  // Preparar filas para DataGrid
+  const rows = articulos.map((item, index) => ({
+    id: item.codart || `art-${paginationModel.page}-${index}`,
+    ...item,
+  }));
+
+  const handleCloseError = () => {
+    setError(null);
+  };
+
+  return (
+    <Box sx={{
+        height: '100vh',
+        display: 'flex',
+        flexDirection: 'column',
+        bgcolor: 'grey.50',
+      }}
+    >
+      {/* Header Principal */}
+      <Paper 
+        sx={{ 
+          p: 3,
+          background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
+          color: 'white',
+          borderRadius: 0,
+          boxShadow: 2
+        }}
+      >
+        <Box sx={{ 
+          display: 'flex', 
+          justifyContent: 'space-between', 
+          alignItems: 'center', 
+          flexWrap: 'wrap', 
+          gap: 2 
+        }}>
+          <Box>
+            <Typography variant="h4" fontWeight="bold" gutterBottom>
+              📦 Lista de Artículos
+            </Typography>
+            <Typography variant="body1" sx={{ opacity: 0.9 }}>
+              Paginación en servidor - {totalRows} artículos totales
+            </Typography>
+          </Box>
+          
+          <Box sx={{ textAlign: 'right' }}>
+            <Chip 
+              label={`Página ${paginationModel.page + 1} de ${Math.ceil(totalRows / paginationModel.pageSize)}`} 
+              variant="outlined" 
+              sx={{ 
+                color: 'white', 
+                borderColor: 'white', 
+                fontWeight: 'bold' 
+              }}
+            />
+          </Box>
+        </Box>
+      </Paper>
+
+      {/* Barra de Búsqueda */}
+      <Box sx={{ p: 2, pb: 1 }}>
+        <Paper sx={{ p: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+            <TextField
+              placeholder="Buscar por nombre de producto..."
+              value={searchInput}
+              onChange={handleSearchChange}
+              sx={{ 
+                minWidth: 300,
+                flex: 1
+              }}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Search color="action" />
+                  </InputAdornment>
+                ),
+                endAdornment: searchInput && (
+                  <InputAdornment position="end">
+                    <IconButton onClick={clearSearch} size="small">
+                      <Clear />
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              }}
+            />
+            
+            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+              {loading && <CircularProgress size={20} />}
+              <Typography variant="body2" color="text.secondary">
+                Mostrando {articulos.length} de {totalRows} artículos
+              </Typography>
+              {searchTerm && (
+                <Chip 
+                  label={`Filtro: "${searchTerm}"`} 
+                  size="small" 
+                  color="primary" 
+                  onDelete={clearSearch}
+                />
+              )}
+            </Box>
+          </Box>
+        </Paper>
+      </Box>
+
+      {/* Contenedor del DataGrid */}
+      <Box sx={{ flex: 1, minHeight: 0, p: 2, pt: 0 }}>
+        <Paper 
+          elevation={1} 
+          sx={{ 
+            height: '100%', 
+            display: 'flex', 
+            flexDirection: 'column',
+            overflow: 'hidden'
+          }}
+        >
+          {/* DataGrid con paginación SERVER - FORMA CORRECTA */}
+          <DataGrid
+            rows={rows}
+            columns={columns}
+            loading={loading}
+            // Configuración de paginación SERVER - FORMA CORRECTA
+            paginationMode="server"
+            rowCount={totalRows}
+            paginationModel={paginationModel}
+            onPaginationModelChange={handlePaginationModelChange}
+            pageSizeOptions={[5, 10, 25, 50]}
+            // Sorting CLIENTE (para mejor UX)
+            sortingMode="client"
+            filterMode="client"
+            disableRowSelectionOnClick
+            density={isMobile ? "compact" : "standard"}
+            sx={{
+              border: 'none',
+              flex: 1,
+              '& .MuiDataGrid-columnHeaders': {
+                backgroundColor: theme.palette.grey[100],
+                borderBottom: `2px solid ${theme.palette.primary.main}`,
+                fontSize: isMobile ? '0.75rem' : '0.875rem',
+                fontWeight: 'bold',
+              },
+              '& .MuiDataGrid-cell': {
+                borderBottom: `1px solid ${theme.palette.grey[200]}`,
+                fontSize: isMobile ? '0.75rem' : '0.875rem',
+              },
+              '& .MuiDataGrid-row:hover': {
+                backgroundColor: theme.palette.action.hover,
+              },
+              '& .MuiDataGrid-footerContainer': {
+                borderTop: `1px solid ${theme.palette.grey[300]}`,
+                backgroundColor: theme.palette.grey[50],
+              },
+              '& .MuiDataGrid-virtualScroller': {
+                backgroundColor: 'white',
+              },
+            }}
+          />
+        </Paper>
+      </Box>
+
+      {/* Snackbar para errores */}
+      <Snackbar 
+        open={!!error} 
+        autoHideDuration={6000} 
+        onClose={handleCloseError}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert onClose={handleCloseError} severity="error" sx={{ width: '100%' }}>
+          {error}
+        </Alert>
+      </Snackbar>
+    </Box>
+  );
 }
 
 export default Articulos;

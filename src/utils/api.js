@@ -1,4 +1,4 @@
-// src/utils/api.js
+
 import axios from 'axios';
 
 const api = axios.create({
@@ -8,17 +8,29 @@ const api = axios.create({
   },
 });
 
-// Función específica para obtener los artículos
-export const getArticulos = async () => {
+export const getArticulos = async (page = 1, limit = 10, search = '') => {
   try {
-    const response = await api.get('/articulos');
-    return response.data.articulos; // solo devolvemos el array de artículos
+    console.log('📡 Solicitando artículos:', { page, limit, search });
+    
+    const response = await api.get('/articulos', {
+      params: {
+        page,
+        limit,
+        search: search || undefined,
+      },
+    });
+
+    console.log(`✅ ${response.data.articulos.length} artículos recibidos de ${response.data.total}`);
+    return response.data;
+    
   } catch (error) {
-    console.error('Error al obtener artículos:', error);
-    throw error;
+    console.error('❌ Error en getArticulos:', error);
+    throw new Error(
+      error.response?.data?.error || 
+      'Error de conexión con el servidor'
+    );
   }
 };
-
 export const getListas = async () => {
   try {
     const response = await api.get('/listas');
@@ -31,4 +43,3 @@ export const getListas = async () => {
     return [];
   }
 };
-
